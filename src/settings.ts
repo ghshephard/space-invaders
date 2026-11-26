@@ -3,7 +3,6 @@ export const MAX_LEVEL = 20;
 
 export interface Settings {
   marchPace: number;
-  marchBeat: number;
   fireRate: number;
   lateWave: number;
   bulletSpeed: number;
@@ -12,7 +11,6 @@ export interface Settings {
 
 export const DEFAULTS: Settings = {
   marchPace: 10,
-  marchBeat: 10,
   fireRate: 10,
   lateWave: 10,
   bulletSpeed: 13,
@@ -20,8 +18,11 @@ export const DEFAULTS: Settings = {
 };
 
 export const SETTING_INFO: { key: keyof Settings; label: string; help: string }[] = [
-  { key: 'marchPace', label: 'March pace', help: 'How fast the rack moves, and how much it speeds up as invaders die' },
-  { key: 'marchBeat', label: 'March beat', help: 'Tempo of the four-note march sound, and how much it speeds up' },
+  {
+    key: 'marchPace',
+    label: 'March pace',
+    help: 'How fast the rack and its march beat move, and how much they speed up as invaders die',
+  },
   { key: 'fireRate', label: 'Alien fire rate', help: 'How often aliens fire, and how much more often as your score climbs' },
   { key: 'lateWave', label: 'Late-wave bombs', help: 'Extra bomb speed when 8 or fewer invaders are left' },
   { key: 'bulletSpeed', label: 'Alien bullet speed', help: 'How fast alien and UFO bombs fall' },

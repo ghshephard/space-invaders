@@ -210,7 +210,7 @@ export class Game {
 
     if (--this.marchTimer <= 0 && this.formation.alive > 0) {
       this.sound.march();
-      this.marchTimer = marchDelay(this.formation.alive, this.settings.marchBeat);
+      this.marchTimer = marchDelay(this.formation.alive, this.settings.marchPace);
     }
 
     this.updateShot();
