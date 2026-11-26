@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Space Invaders · vorga.org</title>
+  <meta name="description" content="Classic 1978-style Space Invaders in the browser: marching aliens, four bunkers, and a mystery ship that fires back.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 8' shape-rendering='crispEdges'><path fill='%2333ff33' d='M2 0h1v1H2zM8 0h1v1H8zM3 1h1v1H3zM7 1h1v1H7zM2 2h7v1H2zM1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8zM0 4h11v1H0zM0 5h1v2H0zM2 5h7v1H2zM10 5h1v2h-1zM2 6h1v1H2zM8 6h1v1H8zM3 7h2v1H3zM6 7h2v1H6z'/></svg>">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="app">
+    <nav class="bar">
+      <a class="home" href="/">&larr; vorga.org</a>
+      <div class="tools">
+        <button id="btn-pause" type="button" aria-label="Pause">PAUSE</button>
+        <button id="btn-mute" type="button" aria-label="Mute">SOUND ON</button>
+      </div>
+    </nav>
+    <div id="stage">
+      <canvas id="screen" width="224" height="256" aria-label="Space Invaders game screen"></canvas>
+    </div>
+    <div id="touch" aria-hidden="true">
+      <div class="move">
+        <button id="btn-left" type="button">&#9664;</button>
+        <button id="btn-right" type="button">&#9654;</button>
+      </div>
+      <button id="btn-fire" type="button">FIRE</button>
+    </div>
+    <p class="help">Arrows or A/D move &middot; Space fires &middot; P pauses &middot; M mutes</p>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
