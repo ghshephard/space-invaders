@@ -6,8 +6,7 @@
     "dev": "vite",
     "build": "tsc && vite build && printf '/ /invaders/ 302\\n' > dist/_redirects",
     "preview": "vite preview",
-    "deploy": "bun run build && wrangler pages deploy dist --branch main",
-    "deploy:route": "wrangler deploy -c worker/wrangler.toml"
+    "deploy": "bun run build && wrangler pages deploy dist --branch main"
   },
   "devDependencies": {
     "typescript": "^5.9.0",
