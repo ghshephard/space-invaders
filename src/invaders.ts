@@ -1,4 +1,5 @@
 import { W } from './constants';
+import { rampKeep, rampedRate } from './settings';
 import { CRAB, OCTOPUS, SQUID, Sprite } from './sprites';
 
 export const COLS = 11;
@@ -42,8 +43,8 @@ export function bounds(inv: Invader): { x: number; y: number; w: number; h: numb
 
 /**
  * The 5x11 rack. Like the arcade, invaders move one at a time, which gives the rippling march.
- * The arcade moves one invader per frame, so the rack's pace is proportional to 1/alive; here the
- * pace only gains half of that increase over its starting value.
+ * The arcade moves one invader per frame, so the rack makes 1/alive passes per frame; the
+ * march-pace level scales that starting pace and how much of the speed-up is kept.
  */
 export class Formation {
   invaders: Invader[] = [];
@@ -52,7 +53,8 @@ export class Formation {
   dy = 0;
   private cursor = 0;
   private budget = 0;
-  private lastStepWide = false;
+  private keep = 1;
+  private wideCarry = 0;
 
   reset(wave: number): void {
     const top = WAVE_TOP[Math.min(wave - 1, WAVE_TOP.length - 1)];
@@ -67,6 +69,7 @@ export class Formation {
     this.dy = 0;
     this.cursor = 0;
     this.budget = 0;
+    this.wideCarry = 0;
   }
 
   kill(inv: Invader): void {
@@ -75,10 +78,11 @@ export class Formation {
   }
 
   /** Moves this frame's share of invaders and returns the ones that moved. */
-  tick(): Invader[] {
+  tick(paceLevel: number): Invader[] {
     const moved: Invader[] = [];
     if (this.alive === 0) return moved;
-    this.budget += 0.5 + (0.5 * this.alive) / this.invaders.length;
+    this.keep = rampKeep(paceLevel);
+    this.budget += this.alive * rampedRate(paceLevel, 1 / this.invaders.length, 1 / this.alive);
     while (this.budget >= 1 && this.alive > 0) {
       this.budget--;
       moved.push(this.step());
@@ -100,11 +104,13 @@ export class Formation {
     return inv;
   }
 
-  /** The arcade's last invader moves 3px instead of 2 going right; alternating 2 and 3 halves that boost. */
+  /** The arcade's last invader moves 3px instead of 2 going right; mixing 2s and 3s keeps part of that boost. */
   private stepX(): number {
     if (this.alive !== 1 || this.dx < 0) return this.dx;
-    this.lastStepWide = !this.lastStepWide;
-    return this.lastStepWide ? 3 : 2;
+    this.wideCarry += this.keep;
+    if (this.wideCarry < 1) return 2;
+    this.wideCarry--;
+    return 3;
   }
 
   private nextAlive(from: number): number {

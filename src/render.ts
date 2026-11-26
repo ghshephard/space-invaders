@@ -76,6 +76,7 @@ function drawTitle(ctx: CanvasRenderingContext2D, g: Game, touch: boolean): void
   if ((g.frame >> 5) % 2 === 0) {
     drawTextCentered(ctx, touch ? 'TAP FIRE TO START' : 'PRESS FIRE TO START', 208, W);
   }
+  if (!touch) drawTextCentered(ctx, 'S FOR SETTINGS', 224, W);
 }
 
 function drawPlayfield(ctx: CanvasRenderingContext2D, g: Game, touch: boolean): void {

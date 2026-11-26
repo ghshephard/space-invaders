@@ -2,12 +2,15 @@ export interface InputHandlers {
   onPause: () => void;
   onMute: () => void;
   onGesture: () => void;
+  onSettings: () => void;
 }
 
 export class Input {
   left = false;
   right = false;
   fire = false;
+  /** Off while the settings dialog is open, so its sliders get the arrow keys. */
+  enabled = true;
   private firePressed = false;
 
   constructor(private handlers: InputHandlers) {
@@ -28,7 +31,7 @@ export class Input {
   }
 
   private key(e: KeyboardEvent, down: boolean): void {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || !this.enabled) return;
     switch (e.code) {
       case 'ArrowLeft':
       case 'KeyA':
@@ -51,6 +54,9 @@ export class Input {
         break;
       case 'KeyM':
         if (down && !e.repeat) this.handlers.onMute();
+        break;
+      case 'KeyS':
+        if (down && !e.repeat) this.handlers.onSettings();
         break;
       default:
         return;

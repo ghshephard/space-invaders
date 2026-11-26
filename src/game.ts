@@ -5,6 +5,7 @@ import { Ufo } from './ufo';
 import { Sound } from './audio';
 import { Input } from './input';
 import { BOMB_EXPLODE, INVADER_EXPLODE, SHOT_EXPLODE, Sprite } from './sprites';
+import { Settings, rampKeep, rampedRate, speedFactor } from './settings';
 
 export type State = 'title' | 'playing' | 'dying' | 'waveClear' | 'gameover';
 
@@ -26,13 +27,11 @@ export interface Fx {
 
 const HI_KEY = 'invaders.hiscore';
 
-/**
- * Pixels per frame: two-thirds of the arcade speeds (4, 5 with 8 or fewer invaders left, and 3 for the UFO),
- * with the late-wave speedup halved.
- */
-const BOMB_SPEED = 8 / 3;
-const BOMB_SPEED_FAST = halfRamp(BOMB_SPEED, 10 / 3);
-const UFO_BOMB_SPEED = 2;
+/** Arcade speeds in pixels per frame, scaled by the settings levels. */
+const ARCADE_SHOT_SPEED = 4;
+const ARCADE_BOMB_SPEED = 4;
+const ARCADE_LATE_BOMB_BOOST = 1;
+const ARCADE_UFO_BOMB_SPEED = 3;
 const EXTRA_LIFE_AT = 1500;
 
 /** Arcade column sequences (1-based) for the plunger and squiggly shots. */
@@ -45,17 +44,12 @@ const MARCH_DELAYS: [number, number][] = [
   [8, 16], [7, 14], [6, 13], [5, 12], [4, 11], [3, 9], [2, 7], [1, 5],
 ];
 
-/** Everything that speeds up during play gains only half of the arcade's increase over its starting value. */
-function halfRamp(start: number, arcade: number): number {
-  return start + (arcade - start) / 2;
+/** Applies a level to an arcade interval in frames by scaling its frequency (see rampedRate). */
+function rampedInterval(level: number, start: number, arcade: number): number {
+  return 1 / rampedRate(level, 1 / start, 1 / arcade);
 }
 
-/** Same as halfRamp, for intervals in frames: halves the increase in frequency, not in frame count. */
-function halfRampInterval(start: number, arcade: number): number {
-  return 1 / halfRamp(1 / start, 1 / arcade);
-}
-
-function marchDelay(alive: number): number {
+function marchDelay(alive: number, level: number): number {
   let d = 5;
   for (const [n, frames] of MARCH_DELAYS) {
     if (alive >= n) {
@@ -63,16 +57,16 @@ function marchDelay(alive: number): number {
       break;
     }
   }
-  return halfRampInterval(MARCH_DELAYS[0][1], d);
+  return rampedInterval(level, MARCH_DELAYS[0][1], d);
 }
 
-function reloadRate(score: number): number {
+function reloadRate(score: number, level: number): number {
   let d = 7;
   if (score < 200) d = 48;
   else if (score < 1000) d = 16;
   else if (score < 2000) d = 11;
   else if (score < 3000) d = 8;
-  return halfRampInterval(48, d);
+  return rampedInterval(level, 48, d);
 }
 
 function overlap(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): boolean {
@@ -98,7 +92,7 @@ export class Game {
   stateTimer = 0;
 
   playerX = PLAYER_MIN_X;
-  shot = { active: false, x: 0, y: 0 };
+  shot = { active: false, x: 0, y: 0, travel: 0 };
   /** Rolling, plunger, squiggly: at most one of each on screen, as in the arcade. */
   bombs: Bomb[] = [0, 1, 2].map(() => ({ active: false, x: 0, y: 0, anim: 0, travel: 0 }));
   fx: Fx[] = [];
@@ -118,7 +112,7 @@ export class Game {
   private marchTimer = 0;
   private invaded = false;
 
-  constructor(private input: Input, private sound: Sound) {}
+  constructor(private input: Input, private sound: Sound, private settings: Settings) {}
 
   togglePause(): void {
     if (this.state === 'title' || this.state === 'gameover') return;
@@ -195,7 +189,7 @@ export class Game {
     if (input.right && !input.left) this.playerX = Math.min(PLAYER_MAX_X, this.playerX + 1);
 
     if (input.fire && !this.shot.active && !this.invaderExplosion) {
-      this.shot = { active: true, x: this.playerX + 6, y: PLAYER_Y - 4 };
+      this.shot = { active: true, x: this.playerX + 6, y: PLAYER_Y - 4, travel: 0 };
       this.shotsFired++;
       this.sound.shoot();
     }
@@ -203,7 +197,7 @@ export class Game {
     if (this.invaderExplosion) {
       if (--this.invaderExplosion.t <= 0) this.invaderExplosion = null;
     } else {
-      for (const inv of this.formation.tick()) {
+      for (const inv of this.formation.tick(this.settings.marchPace)) {
         const b = bounds(inv);
         if (b.y + b.h > SHIELD_Y) this.shields.clearRect(b.x, b.y, b.w, b.h);
         if (b.y + b.h >= PLAYER_Y) {
@@ -216,7 +210,7 @@ export class Game {
 
     if (--this.marchTimer <= 0 && this.formation.alive > 0) {
       this.sound.march();
-      this.marchTimer = marchDelay(this.formation.alive);
+      this.marchTimer = marchDelay(this.formation.alive, this.settings.marchBeat);
     }
 
     this.updateShot();
@@ -236,7 +230,9 @@ export class Game {
         this.sound.ufoBomb();
         break;
     }
-    if (this.ufo.bomb.active) this.moveBomb(this.ufo.bomb, UFO_BOMB_SPEED);
+    if (this.ufo.bomb.active) {
+      this.moveBomb(this.ufo.bomb, ARCADE_UFO_BOMB_SPEED * speedFactor(this.settings.bulletSpeed));
+    }
     if (this.state !== 'playing') return;
 
     if (this.formation.alive === 0 && !this.invaderExplosion) {
@@ -260,7 +256,9 @@ export class Game {
 
   private updateShot(): void {
     const shot = this.shot;
-    for (let i = 0; i < 4 && shot.active; i++) {
+    shot.travel += ARCADE_SHOT_SPEED * speedFactor(this.settings.shotSpeed);
+    while (shot.travel >= 1 && shot.active) {
+      shot.travel--;
       shot.y--;
       this.checkShot();
     }
@@ -344,11 +342,13 @@ export class Game {
     }
     const b = bounds(inv);
     Object.assign(this.bombs[type], { active: true, x: b.x + Math.floor(b.w / 2) - 1, y: b.y + 8, anim: 0, travel: 0 });
-    this.reload = reloadRate(this.score);
+    this.reload = reloadRate(this.score, this.settings.fireRate);
   }
 
   private updateBombs(): void {
-    const speed = this.formation.alive <= 8 ? BOMB_SPEED_FAST : BOMB_SPEED;
+    const factor = speedFactor(this.settings.bulletSpeed);
+    const boost = this.formation.alive <= 8 ? ARCADE_LATE_BOMB_BOOST * rampKeep(this.settings.lateWave) : 0;
+    const speed = (ARCADE_BOMB_SPEED + boost) * factor;
     for (const b of this.bombs) {
       if (b.active) this.moveBomb(b, speed);
       if (this.state !== 'playing') return;

@@ -4,6 +4,8 @@ import { Sound } from './audio';
 import { Game } from './game';
 import { Input } from './input';
 import { render } from './render';
+import { loadSettings } from './settings';
+import { createSettingsPanel } from './settingsPanel';
 
 const MUTE_KEY = 'invaders.muted';
 
@@ -12,6 +14,7 @@ const ctx = canvas.getContext('2d')!;
 const stage = document.getElementById('stage')!;
 const pauseBtn = document.getElementById('btn-pause') as HTMLButtonElement;
 const muteBtn = document.getElementById('btn-mute') as HTMLButtonElement;
+const settingsBtn = document.getElementById('btn-settings') as HTMLButtonElement;
 
 const touch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 document.body.classList.toggle('touch', touch);
@@ -28,9 +31,27 @@ const input = new Input({
   onPause: () => togglePause(),
   onMute: () => toggleMute(),
   onGesture: () => sound.unlock(),
+  onSettings: () => openSettings(),
 });
-const game = new Game(input, sound);
+const settings = loadSettings();
+const game = new Game(input, sound, settings);
 if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
+
+let pausedForSettings = false;
+const settingsPanel = createSettingsPanel(settings, () => {
+  input.enabled = true;
+  if (pausedForSettings && game.paused) togglePause();
+  pausedForSettings = false;
+});
+
+function openSettings(): void {
+  if (settingsPanel.isOpen()) return;
+  input.releaseAll();
+  input.enabled = false;
+  pausedForSettings = !game.paused && game.state !== 'title' && game.state !== 'gameover';
+  if (pausedForSettings) togglePause();
+  settingsPanel.open();
+}
 
 function updateButtons(): void {
   pauseBtn.textContent = game.paused ? 'RESUME' : 'PAUSE';
@@ -63,6 +84,10 @@ muteBtn.addEventListener('click', () => {
   sound.unlock();
   toggleMute();
   muteBtn.blur();
+});
+settingsBtn.addEventListener('click', () => {
+  settingsBtn.blur();
+  openSettings();
 });
 
 input.bindButton(document.getElementById('btn-left')!, 'left');
