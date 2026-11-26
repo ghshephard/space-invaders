@@ -41,8 +41,9 @@ export function bounds(inv: Invader): { x: number; y: number; w: number; h: numb
 }
 
 /**
- * The 5x11 rack. Like the arcade, only one invader moves per tick, which gives the
- * rippling march and makes the rack speed up naturally as invaders die.
+ * The 5x11 rack. Like the arcade, invaders move one at a time, which gives the rippling march.
+ * The arcade moves one invader per frame, so the rack's pace is proportional to 1/alive; here the
+ * pace only gains half of that increase over its starting value.
  */
 export class Formation {
   invaders: Invader[] = [];
@@ -50,6 +51,8 @@ export class Formation {
   dx = 2;
   dy = 0;
   private cursor = 0;
+  private budget = 0;
+  private lastStepWide = false;
 
   reset(wave: number): void {
     const top = WAVE_TOP[Math.min(wave - 1, WAVE_TOP.length - 1)];
@@ -63,6 +66,7 @@ export class Formation {
     this.dx = 2;
     this.dy = 0;
     this.cursor = 0;
+    this.budget = 0;
   }
 
   kill(inv: Invader): void {
@@ -70,9 +74,19 @@ export class Formation {
     this.alive--;
   }
 
-  /** Moves the next invader in sequence and returns it. */
-  step(): Invader | null {
-    if (this.alive === 0) return null;
+  /** Moves this frame's share of invaders and returns the ones that moved. */
+  tick(): Invader[] {
+    const moved: Invader[] = [];
+    if (this.alive === 0) return moved;
+    this.budget += 0.5 + (0.5 * this.alive) / this.invaders.length;
+    while (this.budget >= 1 && this.alive > 0) {
+      this.budget--;
+      moved.push(this.step());
+    }
+    return moved;
+  }
+
+  private step(): Invader {
     let i = this.nextAlive(this.cursor);
     if (i < 0) {
       this.endPass();
@@ -80,10 +94,17 @@ export class Formation {
     }
     const inv = this.invaders[i];
     if (this.dy) inv.y += this.dy;
-    else inv.x += this.alive === 1 && this.dx > 0 ? 3 : this.dx;
+    else inv.x += this.stepX();
     inv.frame ^= 1;
     this.cursor = i + 1;
     return inv;
+  }
+
+  /** The arcade's last invader moves 3px instead of 2 going right; alternating 2 and 3 halves that boost. */
+  private stepX(): number {
+    if (this.alive !== 1 || this.dx < 0) return this.dx;
+    this.lastStepWide = !this.lastStepWide;
+    return this.lastStepWide ? 3 : 2;
   }
 
   private nextAlive(from: number): number {
@@ -104,7 +125,7 @@ export class Formation {
       minX = Math.min(minX, b.x);
       maxX = Math.max(maxX, b.x + b.w);
     }
-    const step = this.alive === 1 && this.dx > 0 ? 3 : this.dx;
+    const step = this.alive === 1 && this.dx > 0 ? 3 : this.dx;  // worst case of stepX()
     if ((step > 0 && maxX + step > W - EDGE) || (step < 0 && minX + step < EDGE)) {
       this.dy = 8;
       this.dx = -this.dx;

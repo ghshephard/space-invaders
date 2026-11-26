@@ -26,9 +26,12 @@ export interface Fx {
 
 const HI_KEY = 'invaders.hiscore';
 
-/** Pixels per frame: two-thirds of the arcade speeds (4, 5 with 8 or fewer invaders left, and 3 for the UFO). */
+/**
+ * Pixels per frame: two-thirds of the arcade speeds (4, 5 with 8 or fewer invaders left, and 3 for the UFO),
+ * with the late-wave speedup halved.
+ */
 const BOMB_SPEED = 8 / 3;
-const BOMB_SPEED_FAST = 10 / 3;
+const BOMB_SPEED_FAST = halfRamp(BOMB_SPEED, 10 / 3);
 const UFO_BOMB_SPEED = 2;
 const EXTRA_LIFE_AT = 1500;
 
@@ -42,17 +45,34 @@ const MARCH_DELAYS: [number, number][] = [
   [8, 16], [7, 14], [6, 13], [5, 12], [4, 11], [3, 9], [2, 7], [1, 5],
 ];
 
+/** Everything that speeds up during play gains only half of the arcade's increase over its starting value. */
+function halfRamp(start: number, arcade: number): number {
+  return start + (arcade - start) / 2;
+}
+
+/** Same as halfRamp, for intervals in frames: halves the increase in frequency, not in frame count. */
+function halfRampInterval(start: number, arcade: number): number {
+  return 1 / halfRamp(1 / start, 1 / arcade);
+}
+
 function marchDelay(alive: number): number {
-  for (const [n, d] of MARCH_DELAYS) if (alive >= n) return d;
-  return 5;
+  let d = 5;
+  for (const [n, frames] of MARCH_DELAYS) {
+    if (alive >= n) {
+      d = frames;
+      break;
+    }
+  }
+  return halfRampInterval(MARCH_DELAYS[0][1], d);
 }
 
 function reloadRate(score: number): number {
-  if (score < 200) return 48;
-  if (score < 1000) return 16;
-  if (score < 2000) return 11;
-  if (score < 3000) return 8;
-  return 7;
+  let d = 7;
+  if (score < 200) d = 48;
+  else if (score < 1000) d = 16;
+  else if (score < 2000) d = 11;
+  else if (score < 3000) d = 8;
+  return halfRampInterval(48, d);
 }
 
 function overlap(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): boolean {
@@ -183,8 +203,7 @@ export class Game {
     if (this.invaderExplosion) {
       if (--this.invaderExplosion.t <= 0) this.invaderExplosion = null;
     } else {
-      const inv = this.formation.step();
-      if (inv) {
+      for (const inv of this.formation.tick()) {
         const b = bounds(inv);
         if (b.y + b.h > SHIELD_Y) this.shields.clearRect(b.x, b.y, b.w, b.h);
         if (b.y + b.h >= PLAYER_Y) {
