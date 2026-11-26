@@ -13,6 +13,8 @@ export interface Bomb {
   x: number;
   y: number;
   anim: number;
+  /** Fractional pixels carried between frames, since bomb speeds aren't whole numbers. */
+  travel: number;
 }
 
 export interface Fx {
@@ -23,6 +25,11 @@ export interface Fx {
 }
 
 const HI_KEY = 'invaders.hiscore';
+
+/** Pixels per frame: two-thirds of the arcade speeds (4, 5 with 8 or fewer invaders left, and 3 for the UFO). */
+const BOMB_SPEED = 8 / 3;
+const BOMB_SPEED_FAST = 10 / 3;
+const UFO_BOMB_SPEED = 2;
 const EXTRA_LIFE_AT = 1500;
 
 /** Arcade column sequences (1-based) for the plunger and squiggly shots. */
@@ -73,7 +80,7 @@ export class Game {
   playerX = PLAYER_MIN_X;
   shot = { active: false, x: 0, y: 0 };
   /** Rolling, plunger, squiggly: at most one of each on screen, as in the arcade. */
-  bombs: Bomb[] = [0, 1, 2].map(() => ({ active: false, x: 0, y: 0, anim: 0 }));
+  bombs: Bomb[] = [0, 1, 2].map(() => ({ active: false, x: 0, y: 0, anim: 0, travel: 0 }));
   fx: Fx[] = [];
   invaderExplosion: Fx | null = null;
   ground = new Uint8Array(W).fill(1);
@@ -210,14 +217,7 @@ export class Game {
         this.sound.ufoBomb();
         break;
     }
-    const ub = this.ufo.bomb;
-    if (ub.active) {
-      ub.anim++;
-      for (let i = 0; i < 3 && ub.active; i++) {
-        ub.y++;
-        this.checkBomb(ub);
-      }
-    }
+    if (this.ufo.bomb.active) this.moveBomb(this.ufo.bomb, UFO_BOMB_SPEED);
     if (this.state !== 'playing') return;
 
     if (this.formation.alive === 0 && !this.invaderExplosion) {
@@ -324,20 +324,26 @@ export class Game {
       return;
     }
     const b = bounds(inv);
-    Object.assign(this.bombs[type], { active: true, x: b.x + Math.floor(b.w / 2) - 1, y: b.y + 8, anim: 0 });
+    Object.assign(this.bombs[type], { active: true, x: b.x + Math.floor(b.w / 2) - 1, y: b.y + 8, anim: 0, travel: 0 });
     this.reload = reloadRate(this.score);
   }
 
   private updateBombs(): void {
-    const speed = this.formation.alive <= 8 ? 5 : 4;
+    const speed = this.formation.alive <= 8 ? BOMB_SPEED_FAST : BOMB_SPEED;
     for (const b of this.bombs) {
-      if (!b.active) continue;
-      b.anim++;
-      for (let i = 0; i < speed && b.active; i++) {
-        b.y++;
-        this.checkBomb(b);
-        if (this.state !== 'playing') return;
-      }
+      if (b.active) this.moveBomb(b, speed);
+      if (this.state !== 'playing') return;
+    }
+  }
+
+  /** Moves a bomb one pixel at a time so it can't skip past anything it should hit. */
+  private moveBomb(b: Bomb, speed: number): void {
+    b.anim++;
+    b.travel += speed;
+    while (b.travel >= 1 && b.active && this.state === 'playing') {
+      b.travel--;
+      b.y++;
+      this.checkBomb(b);
     }
   }
 

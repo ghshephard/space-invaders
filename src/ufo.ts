@@ -17,7 +17,7 @@ export class Ufo {
   exploding = 0;
   showScore = 0;
   points = 0;
-  bomb = { active: false, x: 0, y: 0, anim: 0 };
+  bomb = { active: false, x: 0, y: 0, anim: 0, travel: 0 };
   private reload = BOMB_RELOAD;
 
   reset(): void {
@@ -65,6 +65,7 @@ export class Ufo {
         this.bomb.x = Math.round(centre) - 1;
         this.bomb.y = UFO_Y + 8;
         this.bomb.anim = 0;
+        this.bomb.travel = 0;
         this.reload = BOMB_RELOAD;
         return 'bomb';
       }
