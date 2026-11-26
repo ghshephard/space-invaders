@@ -11,8 +11,12 @@ Classic 1978-style Space Invaders in TypeScript + HTML5 Canvas, built with Vite.
 - `src/render.ts`, `src/sprites.ts`, `src/font.ts` – 224x256 logical screen, sprites and 5x7 font defined in code,
   colored cabinet bands applied with a `multiply` overlay
 - `src/input.ts` – keyboard plus on-screen touch buttons (shown when the device has a coarse pointer/touch)
+- `src/settings.ts`, `src/settingsPanel.ts` – 1-20 difficulty levels (march pace, alien fire rate, late-wave
+  bombs, alien bullet speed, shot speed) and the dialog that edits them (SETTINGS button or S key).
+  Level 20 is the original arcade; for ramping values, each level keeps 5% of the arcade speed-up and levels
+  below 10 also slow the starting rate (to 40% at level 1)
 
-High score and mute setting live in `localStorage` (`invaders.hiscore`, `invaders.muted`).
+High score, mute, and settings live in `localStorage` (`invaders.hiscore`, `invaders.muted`, `invaders.settings`).
 In dev builds the game object is exposed as `window.game` for debugging.
 
 ## Source control
